@@ -1,0 +1,31 @@
+name: Controllo sito Incostix
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+    - cron: "0 8 1 * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  controllo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Il sito risponde?
+        run: |
+          for i in 1 2 3; do
+            if curl -fsS -m 20 https://come-fare.emergent.host/api/ | grep -q Incostix; then echo "Sito OK"; exit 0; fi
+            echo "Tentativo $i non riuscito, riprovo..."; sleep 20
+          done
+          echo "::error::Il sito Incostix (https://come-fare.emergent.host) non risponde da circa un minuto"
+          exit 1
+  mantieni-attivo:
+    if: github.event.schedule == '0 8 1 * *'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          date -u > ultimo-controllo.txt
+          git config user.name "incostix-monitor"
+          git config user.email "monitor@users.noreply.github.com"
+          git add ultimo-controllo.txt && git commit -m "Mantieni attivo il controllo" && git push
